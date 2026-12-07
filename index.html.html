@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amazon India Performance Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#16202e;--mute:#667085;--line:#e3dfd6;--acc:#e8820c;--c2:#1f6f78;--c3:#6b4fa0;--c4:#c0392b;--c5:#8a9a5b;--bad:#c0392b;--good:#1f7a4d;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1620;--card:#18222f;--ink:#eef1f5;--mute:#9aa7b8;--line:#2a3646;--acc:#ffa33a;--c2:#4fb3bd;--c3:#a48ad8;--c4:#ef7b6e;--c5:#b2c27d;--bad:#ef7b6e;--good:#5cc995}}
+:root[data-theme="dark"]{--bg:#0f1620;--card:#18222f;--ink:#eef1f5;--mute:#9aa7b8;--line:#2a3646;--acc:#ffa33a;--c2:#4fb3bd;--c3:#a48ad8;--c4:#ef7b6e;--c5:#b2c27d;--bad:#ef7b6e;--good:#5cc995}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+h1{margin:0;font-size:clamp(22px,3.4vw,34px);font-weight:800;letter-spacing:-.02em}
+h1 span{color:var(--acc)}
+.sub{color:var(--mute);margin:2px 0 0}
+.filters{display:flex;flex-wrap:wrap;gap:8px;background:var(--card);border:1px solid var(--line);padding:10px;border-radius:10px;margin-bottom:16px;align-items:end}
+.filters label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:120px}
+button{cursor:pointer;min-width:0;font-weight:600}button:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi:first-child{border-left:4px solid var(--acc)}
+.kpi small{color:var(--mute);font-size:12px}
+.kpi b{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.kpi i{font-style:normal;font-size:12px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.card h2{margin:0 0 2px;font-size:15px;font-weight:800}
+.card p{margin:0 0 10px;color:var(--mute);font-size:12px}
+.s12{grid-column:span 12}.s8{grid-column:span 8}.s6{grid-column:span 6}.s4{grid-column:span 4}
+.ch{position:relative;height:260px}.ch.tall{height:340px}
+@media(max-width:860px){.s8,.s6,.s4{grid-column:span 12}}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;cursor:pointer;user-select:none}
+.ins{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c2);border-radius:10px;padding:14px;margin-top:12px}
+.ins h2{margin:0 0 6px;font-size:15px}.ins ul{margin:0;padding-left:18px}.ins li{margin:3px 0}
+.up{color:var(--good)}.dn{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>Amazon India <span>performance</span></h1><p class="sub">Sample dataset of 2,400 orders, Jan 2024 to Dec 2025. Filter anything and every chart updates.</p></div>
+ <button id="theme" type="button">Toggle theme</button>
+</header>
+<div class="filters">
+ <label>Year<select id="fYear"></select></label>
+ <label>Category<select id="fCat"></select></label>
+ <label>State<select id="fState"></select></label>
+ <label>Order status<select id="fStatus"></select></label>
+ <label>Payment<select id="fPay"></select></label>
+ <label>Fulfilment<select id="fFul"></select></label>
+ <button id="reset" type="button">Reset filters</button>
+</div>
+<div class="kpis" id="kpis"></div>
+<div class="grid">
+ <div class="card s8"><h2>Sales and profit by month</h2><p>Revenue bars with profit line, in ₹ lakh</p><div class="ch tall"><canvas id="cTrend"></canvas></div></div>
+ <div class="card s4"><h2>Order status</h2><p>Share of orders by outcome</p><div class="ch tall"><canvas id="cStatus"></canvas></div></div>
+ <div class="card s6"><h2>Sales and margin by category</h2><p>Bars show sales; click a bar to filter</p><div class="ch"><canvas id="cCat"></canvas></div></div>
+ <div class="card s6"><h2>Top 10 states by sales</h2><p>Geographic performance, click a bar to filter</p><div class="ch"><canvas id="cState"></canvas></div></div>
+ <div class="card s4"><h2>Payment methods</h2><p>Orders by how customers paid</p><div class="ch"><canvas id="cPay"></canvas></div></div>
+ <div class="card s4"><h2>Fulfilment</h2><p>Orders and profit per order by channel</p><div class="ch"><canvas id="cFul"></canvas></div></div>
+ <div class="card s4"><h2>Regional split</h2><p>Sales share by region</p><div class="ch"><canvas id="cReg"></canvas></div></div>
+ <div class="card s12"><h2>Product performance</h2><p>Click a column heading to sort</p><div class="tw"><table id="tbl"></table></div></div>
+</div>
+<div class="ins" id="ins"></div>
+</div>
+<script>
+// ---------- Seeded sample data ----------
+let seed=42;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
+const pick=(a,w)=>{if(!w)return a[Math.floor(rnd()*a.length)];let t=w.reduce((x,y)=>x+y),r=rnd()*t;for(let i=0;i<a.length;i++){if((r-=w[i])<=0)return a[i]}return a[a.length-1]};
+const P={Electronics:[["Redmi Note 13 Phone",14999],["boAt Airdopes 141",1299],["Echo Dot 5th Gen",4499],["Mi 43\" Smart TV",24999],["Fire TV Stick 4K",5999]],
+Fashion:[["Levi's 511 Jeans",2499],["Puma Running Shoes",3299],["Allen Solly Shirt",1599],["W Kurta Set",1899]],
+"Home & Kitchen":[["Prestige Pressure Cooker",1899],["Pigeon Induction Cooktop",2199],["Milton Water Bottle",799],["Wakefit Mattress",9999]],
+Books:[["Atomic Habits",499],["Rich Dad Poor Dad",349],["Ikigai",299],["The Psychology of Money",399]],
+Grocery:[["Tata Tea Gold 1kg",549],["Aashirvaad Atta 10kg",499],["Fortune Oil 5L",799],["Saffola Oats",229]],
+Beauty:[["Lakme Eyeconic",349],["Mamaearth Face Wash",299],["Maybelline Fit Me",549]]};
+const marginBy={Electronics:.09,Fashion:.24,"Home & Kitchen":.17,Books:.20,Grocery:.07,Beauty:.26};
+const S=[["Maharashtra","West",20],["Karnataka","South",14],["Tamil Nadu","South",12],["Delhi","North",11],["Uttar Pradesh","North",9],["Telangana","South",8],["Gujarat","West",7],["West Bengal","East",6],["Rajasthan","North",4],["Kerala","South",4],["Haryana","North",3],["Bihar","East",2]];
+const ST=["Delivered","Shipped","Returned","Cancelled","Pending"],SW=[72,6,10,8,4];
+const PAY=["UPI","Credit/Debit Card","Cash on Delivery","Net Banking","Amazon Pay","EMI"],PW=[38,22,24,6,7,3];
+const rows=[];
+for(let i=0;i<2400;i++){
+ const cat=pick(Object.keys(P),[28,20,18,10,14,10]),pr=pick(P[cat]),s=pick(S,S.map(x=>x[2]));
+ const y=pick([2024,2025],[42,58]),m=Math.min(11,Math.floor(Math.pow(rnd(),.9)*12)),seas=[0,1,2,3,4,5,6,7,8,9,10,11];
+ const mm=rnd()<.18?pick([9,10,11]):m; // festive season bump
+ const qty=pick([1,2,3],[75,18,7]),disc=pick([0,.05,.1,.2,.3],[15,25,30,20,10]);
+ const sales=Math.round(pr[1]*qty*(1-disc)),status=pick(ST,SW),ful=pick(["Fulfilled by Amazon","Seller Fulfilled"],[68,32]);
+ let profit=Math.round(sales*(marginBy[cat]-disc*.35+(ful[0]==="F"?-.01:.015)+(rnd()-.5)*.06));
+ if(status==="Returned")profit=-Math.round(sales*.08);if(status==="Cancelled")profit=0;
+ rows.push({y,m:mm,cat,prod:pr[0],state:s[0],reg:s[1],status,pay:pick(PAY,PW),ful,qty,sales:status==="Cancelled"?0:sales,profit,gross:sales});
+}
+// ---------- State ----------
+const F={y:"All",cat:"All",state:"All",status:"All",pay:"All",ful:"All"};
+const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const sel={fYear:["y","Year",[2024,2025]],fCat:["cat","Category",Object.keys(P)],fState:["state","State",S.map(x=>x[0]).sort()],fStatus:["status","Status",ST],fPay:["pay","Payment",PAY],fFul:["ful","Fulfilment",["Fulfilled by Amazon","Seller Fulfilled"]]};
+for(const id in sel){const el=document.getElementById(id);el.innerHTML='<option>All</option>'+sel[id][2].map(v=>`<option>${v}</option>`).join('');el.onchange=()=>{F[sel[id][0]]=el.value;render()}}
+document.getElementById("reset").onclick=()=>{for(const id in sel){document.getElementById(id).value="All";F[sel[id][0]]="All"}render()};
+document.getElementById("theme").onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).getPropertyValue("--bg").trim()==="#0f1620";r.dataset.theme=d?"light":"dark";render()};
+const setF=(k,v,id)=>{F[k]=F[k]===v?"All":v;document.getElementById(id).value=F[k];render()};
+// ---------- Helpers ----------
+const inr=n=>{const a=Math.abs(n),s=n<0?"-":"";return a>=1e7?s+"₹"+(a/1e7).toFixed(2)+" Cr":a>=1e5?s+"₹"+(a/1e5).toFixed(2)+" L":s+"₹"+Math.round(a).toLocaleString("en-IN")};
+const sum=(a,k)=>a.reduce((x,r)=>x+r[k],0);
+const group=(a,k)=>{const o={};a.forEach(r=>(o[r[k]]??=[]).push(r));return o};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const charts={};
+function draw(id,cfg){charts[id]?.destroy();Chart.defaults.color=css("--mute");Chart.defaults.font.family="Manrope,system-ui,sans-serif";Chart.defaults.borderColor=css("--line");
+ cfg.options={responsive:true,maintainAspectRatio:false,...cfg.options};charts[id]=new Chart(document.getElementById(id),cfg)}
+let sortK="sales",sortD=-1;
+// ---------- Render ----------
+function render(){
+ const d=rows.filter(r=>(F.y==="All"||r.y==+F.y)&&(F.cat==="All"||r.cat===F.cat)&&(F.state==="All"||r.state===F.state)&&(F.status==="All"||r.status===F.status)&&(F.pay==="All"||r.pay===F.pay)&&(F.ful==="All"||r.ful===F.ful));
+ const col=[css("--acc"),css("--c2"),css("--c3"),css("--c4"),css("--c5"),css("--mute")];
+ const sales=sum(d,"sales"),profit=sum(d,"profit"),orders=d.length,units=sum(d.filter(r=>r.status!=="Cancelled"),"qty");
+ const ret=d.filter(r=>r.status==="Returned").length,can=d.filter(r=>r.status==="Cancelled").length,del=d.filter(r=>r.status==="Delivered").length;
+ const k=[["Total sales",inr(sales),"net of cancelled orders"],["Total profit",inr(profit),(sales?(profit/sales*100).toFixed(1):0)+"% margin"],["Orders",orders.toLocaleString("en-IN"),units.toLocaleString("en-IN")+" units sold"],["Avg order value",inr(orders?sales/Math.max(1,orders-can):0),"per non-cancelled order"],["Delivered",(orders?del/orders*100:0).toFixed(1)+"%",del.toLocaleString("en-IN")+" orders"],["Return + cancel rate",(orders?(ret+can)/orders*100:0).toFixed(1)+"%",ret+" returned, "+can+" cancelled"]];
+ document.getElementById("kpis").innerHTML=k.map(x=>`<div class="kpi"><small>${x[0]}</small><b>${x[1]}</b><i>${x[2]}</i></div>`).join("");
+ // trend
+ const mo=Array.from({length:12},(_,i)=>d.filter(r=>r.m===i));
+ draw("cTrend",{type:"bar",data:{labels:MN,datasets:[{type:"line",label:"Profit",data:mo.map(a=>sum(a,"profit")/1e5),borderColor:col[1],backgroundColor:col[1],tension:.3,yAxisID:"y",pointRadius:3},{label:"Sales",data:mo.map(a=>sum(a,"sales")/1e5),backgroundColor:col[0],borderRadius:4}]},options:{scales:{y:{beginAtZero:true,title:{display:true,text:"₹ lakh"}}},plugins:{legend:{position:"bottom"}}}});
+ // status
+ const gs=group(d,"status");
+ draw("cStatus",{type:"doughnut",data:{labels:ST,datasets:[{data:ST.map(s=>gs[s]?.length||0),backgroundColor:[col[1],col[0],col[3],col[5],col[2]],borderWidth:0}]},options:{cutout:"60%",plugins:{legend:{position:"bottom"}},onClick:(e,el)=>el[0]&&setF("status",ST[el[0].index],"fStatus")}});
+ // category
+ const gc=group(d,"cat"),cats=Object.keys(P).sort((a,b)=>sum(gc[b]||[],"sales")-sum(gc[a]||[],"sales"));
+ draw("cCat",{type:"bar",data:{labels:cats,datasets:[{label:"Sales (₹ lakh)",data:cats.map(c=>sum(gc[c]||[],"sales")/1e5),backgroundColor:col[0],borderRadius:4},{type:"line",label:"Margin %",data:cats.map(c=>{const s=sum(gc[c]||[],"sales");return s?sum(gc[c],"profit")/s*100:0}),borderColor:col[1],backgroundColor:col[1],yAxisID:"y2"}]},options:{scales:{y:{beginAtZero:true},y2:{position:"right",grid:{drawOnChartArea:false},ticks:{callback:v=>v+"%"}}},plugins:{legend:{position:"bottom"}},onClick:(e,el)=>el[0]&&setF("cat",cats[el[0].index],"fCat")}});
+ // state
+ const gst=group(d,"state"),sts=Object.keys(gst).sort((a,b)=>sum(gst[b],"sales")-sum(gst[a],"sales")).slice(0,10);
+ draw("cState",{type:"bar",data:{labels:sts,datasets:[{label:"Sales (₹ lakh)",data:sts.map(s=>sum(gst[s],"sales")/1e5),backgroundColor:col[2],borderRadius:4}]},options:{indexAxis:"y",plugins:{legend:{display:false}},onClick:(e,el)=>el[0]&&setF("state",sts[el[0].index],"fState")}});
+ // payment
+ const gp=group(d,"pay");
+ draw("cPay",{type:"doughnut",data:{labels:PAY,datasets:[{data:PAY.map(p=>gp[p]?.length||0),backgroundColor:[col[0],col[1],col[2],col[3],col[4],col[5]],borderWidth:0}]},options:{cutout:"55%",plugins:{legend:{position:"right",labels:{boxWidth:10}}},onClick:(e,el)=>el[0]&&setF("pay",PAY[el[0].index],"fPay")}});
+ // fulfilment
+ const gf=group(d,"ful"),fl=["Fulfilled by Amazon","Seller Fulfilled"];
+ draw("cFul",{type:"bar",data:{labels:["FBA","Seller"],datasets:[{label:"Orders",data:fl.map(f=>gf[f]?.length||0),backgroundColor:col[1],borderRadius:4},{label:"Profit/order (₹)",data:fl.map(f=>gf[f]?sum(gf[f],"profit")/gf[f].length:0),backgroundColor:col[0],borderRadius:4}]},options:{plugins:{legend:{position:"bottom"}},onClick:(e,el)=>el[0]&&setF("ful",fl[el[0].index],"fFul")}});
+ // region
+ const gr=group(d,"reg"),rg=["North","South","East","West"];
+ draw("cReg",{type:"polarArea",data:{labels:rg,datasets:[{data:rg.map(r=>sum(gr[r]||[],"sales")/1e5),backgroundColor:[col[0],col[1],col[2],col[4]].map(c=>c+"cc"),borderWidth:0}]},options:{plugins:{legend:{position:"bottom"}},scales:{r:{ticks:{display:false}}}}});
+ // table
+ const gpr=group(d,"prod"),T=Object.keys(gpr).map(p=>{const a=gpr[p],s=sum(a,"sales");return{prod:p,cat:a[0].cat,orders:a.length,units:sum(a.filter(r=>r.status!=="Cancelled"),"qty"),sales:s,profit:sum(a,"profit"),margin:s?sum(a,"profit")/s*100:0,ret:a.filter(r=>r.status==="Returned").length/a.length*100}});
+ T.sort((a,b)=>(typeof a[sortK]==="string"?a[sortK].localeCompare(b[sortK]):a[sortK]-b[sortK])*sortD);
+ const H=[["prod","Product"],["cat","Category"],["orders","Orders"],["units","Units"],["sales","Sales"],["profit","Profit"],["margin","Margin"],["ret","Return rate"]];
+ document.getElementById("tbl").innerHTML="<tr>"+H.map(h=>`<th data-k="${h[0]}">${h[1]}${sortK===h[0]?(sortD<0?" ▼":" ▲"):""}</th>`).join("")+"</tr>"+T.slice(0,12).map(r=>`<tr><td>${r.prod}</td><td>${r.cat}</td><td>${r.orders}</td><td>${r.units}</td><td>${inr(r.sales)}</td><td class="${r.profit<0?"dn":"up"}">${inr(r.profit)}</td><td>${r.margin.toFixed(1)}%</td><td>${r.ret.toFixed(1)}%</td></tr>`).join("");
+ document.querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortD=sortK===k?-sortD:-1;sortK=k;render()});
+ // insights
+ const topC=cats[0],cm=cats.map(c=>[c,sum(gc[c]||[],"sales")?sum(gc[c],"profit")/sum(gc[c],"sales")*100:0]).sort((a,b)=>b[1]-a[1])[0];
+ const cod=(gp["Cash on Delivery"]?.length||0),codRet=(gp["Cash on Delivery"]||[]).filter(r=>r.status==="Returned"||r.status==="Cancelled").length;
+ const ps=PAY.map(p=>[p,(gp[p]?.length||0)]).sort((a,b)=>b[1]-a[1])[0];
+ const fa=gf[fl[0]],se=gf[fl[1]];
+ document.getElementById("ins").innerHTML="<h2>What the data suggests</h2><ul>"+(d.length?[
+  `<b>${topC}</b> leads on sales, while <b>${cm[0]}</b> has the best margin at ${cm[1].toFixed(1)}%. Volume and profitability are not the same story.`,
+  sts.length?`<b>${sts[0]}</b> is the top state; the top 3 states hold ${(sts.slice(0,3).reduce((x,s)=>x+sum(gst[s],"sales"),0)/Math.max(1,sales)*100).toFixed(0)}% of sales, which shows how concentrated demand is.`:"",
+  `<b>${ps[0]}</b> is the most used payment method (${(ps[1]/orders*100).toFixed(0)}% of orders). Cash on Delivery orders fail (return or cancel) ${cod?(codRet/cod*100).toFixed(0):0}% of the time.`,
+  fa&&se?`Amazon-fulfilled orders earn ₹${Math.round(sum(fa,"profit")/fa.length)} profit per order versus ₹${Math.round(sum(se,"profit")/se.length)} for seller-fulfilled.`:"",
+  `Sales peak in Oct to Dec, which matches the festive season. Plan stock and delivery capacity before it.`].filter(Boolean).map(x=>`<li>${x}</li>`).join(""):"<li>No orders match these filters. Reset the filters to see data.</li>")+"</ul>";
+}
+render();
+</script>
+</body>
+</html>
